@@ -9,8 +9,7 @@ import type { QuickReplyView } from "@/lib/quick-replies"
 type JobView = { _id: string; name: string; phone: string; kind: string; text: string; dueAt: string; status: string; reason?: string; checkedAt?: string; attachment?: { type: string; asVoiceNote: boolean; replyId: string } }
 type View = { config: PilotConfig; state: string; desired: boolean; workerOnline: boolean; heartbeat: string | null; phone?: string; qr: string | null; jobs: JobView[]; nextCursor: string | null; queueHealth: { review: number; queued: number; overdue: number; uncertain: number; unreviewed: number; expired: number }; contacts: { _id: string; name: string; phone: string }[]; exclusions: string[] }
 const statusNames: Record<string, string> = { review: "Aguardando aprovação", queued: "Na fila", sending: "Enviando", submitted: "Transmitida", delivered: "Entregue", read: "Lida", uncertain: "Resultado incerto: confira a conversa", canceled: "Cancelada", expired: "Expirada" }
-const kindNames: Record<string, string> = { birthday: "Aniversário", quote: "Retorno de orçamento", after_sale: "Pós-venda", test: "Teste", quick: "Resposta rápida", scheduled: "Agendamento" }
-const connectionNames: Record<string, string> = { worker_offline: "Worker desligado", disconnected: "Desconectado", connecting: "Conectando", pairing: "Aguardando QR code", syncing: "Sincronizando avisos antes de liberar os envios", connected: "Conectado", reconnecting: "Reconectando", logged_out: "Vincule novamente", conflict: "Sessão em conflito: conecte novamente" }
+const kindNames: Record<string, string> = { birthday: "Aniversário", quote: "Retorno de orçamento", after_sale: "Pós-venda", test: "Teste", quick: "Resposta rápida", scheduled: "Agendamento", charge: "Cobrança", auto: "Resposta automática" }
 async function request(body?: unknown, filters?: URLSearchParams) {
   const response = await fetch(`/api/crm/whatsapp${filters?.size ? `?${filters}` : ""}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" })
   const data = await response.json()
@@ -18,6 +17,23 @@ async function request(body?: unknown, filters?: URLSearchParams) {
   return data
 }
 
+/** Situação da conexão em linguagem de quem usa, com o que fazer em cada caso. */
+function describeConnection(view: View | null): { title: string; help: string } {
+  if (!view) return { title: "WhatsApp", help: "Consultando a conexão…" }
+  const known: Record<string, { title: string; help: string }> = {
+    connected: { title: "WhatsApp conectado", help: "Mensagens agendadas e automáticas saem pelo seu número." },
+    syncing: { title: "Sincronizando o WhatsApp", help: "Recebendo os avisos pendentes antes de liberar os envios. Leva alguns segundos." },
+    pairing: { title: "Leia o QR code", help: "Falta vincular o seu celular." },
+    reconnecting: { title: "Reconectando o WhatsApp", help: "A conexão caiu e está sendo refeita. Se demorar, gere um novo QR code." },
+    logged_out: { title: "WhatsApp desvinculado", help: "O aparelho foi removido no celular. Gere um novo QR code para vincular outra vez." },
+    conflict: { title: "Conexão em conflito", help: "O WhatsApp abriu esta sessão em outro lugar. Gere um novo QR code para retomar." },
+  }
+  // Estes dois encerram a conexão no servidor, então vêm antes do "desconectado" comum.
+  if (["logged_out", "conflict"].includes(view.state)) return known[view.state]
+  if (!view.desired) return { title: "WhatsApp desconectado", help: "Conecte para enviar mensagens agendadas, respostas automáticas e cobranças sem deixar o navegador aberto." }
+  if (!view.workerOnline) return { title: "WhatsApp sem sinal", help: view.heartbeat ? `O serviço de envio não responde desde ${new Date(view.heartbeat).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Nada é enviado até ele voltar. Avise quem cuida do servidor.` : "Aguardando o serviço de envio. Se o QR code não aparecer em um minuto, avise quem cuida do servidor." }
+  return known[view.state] ?? { title: "Conectando o WhatsApp", help: "Aguarde alguns segundos." }
+}
 
 export function WhatsappPilot() {
   const [view, setView] = useState<View | null>(null)
@@ -75,17 +91,40 @@ export function WhatsappPilot() {
     finally { setBusy(false) }
   }
   async function save() {
-    await act({ action: "configure", config }, "Configurações salvas.")
+    // Conexão e pausa têm botões próprios: salvar as regras não muda o estado atual delas.
+    if (view) await act({ action: "configure", config: { ...config, enabled: view.config.enabled, paused: view.config.paused } }, "Configurações salvas.")
   }
+  const connection = describeConnection(view)
+  const ready = Boolean(view?.desired && view.workerOnline && view.state === "connected")
   return <div className="vs-stack">
-    <PageHeader title="Envios no servidor" subtitle="Conecte seu WhatsApp e gerencie os envios da sua conta." />
-    <p style={helper}>Acompanhe suas mensagens e configure os envios automáticos. Conexão não oficial para teste.</p>
+    <PageHeader title="WhatsApp e envios" subtitle="Conecte seu número e acompanhe o que sai por ele." />
+    <p style={helper}>A conexão usa um método não oficial do WhatsApp. Comece com poucas mensagens e só para quem espera ouvir você.</p>
     <nav className="vs-wa-shortcuts" aria-label="Atalhos de envios">
-      <a href="#fila">Fila e histórico</a><a href="#conexao-servidor">Conexão</a><a href="#preparar-envio">Preparar mensagem</a><a href="#regras-envio">Configurações</a>
+      <a href="#fila">Fila e histórico</a><a href="#regras-envio">Aniversário, orçamento e pós-venda</a><a href="#preparar-envio">Preparar mensagem</a>
     </nav>
     {error && <p role="alert" style={errorText}>{error}</p>}
     {notice && <p role="status" style={{ color: "var(--ok-text)" }}>{notice}</p>}
     {!view && !error && <p>Carregando conexão…</p>}
+    <section id="conexao-servidor" style={{ ...card, padding: 20 }} aria-labelledby="wa-connection">
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <h2 id="wa-connection" style={{ margin: 0 }}>{connection.title}</h2>
+        {view?.phone && view.desired && <span style={{ color: "var(--muted)" }}>+{view.phone}</span>}
+        {view && ready && <span style={chip(view.config.paused ? "wait" : "ok")}>{view.config.paused ? "Envios pausados" : "Envios liberados"}</span>}
+      </div>
+      <p role="status" style={helper}>{ready && view?.config.paused ? "Nada sai enquanto os envios estiverem pausados. Confira a fila abaixo antes de liberar." : connection.help}</p>
+      {!!view?.queueHealth.unreviewed && <p role="alert" style={errorText}>Há {view.queueHealth.unreviewed} envio(s) com resultado incerto ainda não conferido(s). Confira as conversas antes de enviar novamente.</p>}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        {ready && view?.config.paused && <button disabled={busy} style={btn} onClick={() => void act({ action: "resume" }, "Envios liberados.")}>Liberar envios</button>}
+        {view && !ready && view.state !== "syncing" && <button disabled={busy} style={btn} onClick={() => void act({ action: "connect" }, "Conexão solicitada. O QR code aparece aqui em instantes.")}>{view.desired ? "Gerar novo QR code" : "Conectar WhatsApp"}</button>}
+        {view && !view.config.paused && <button disabled={busy} style={ghost} onClick={() => void act({ action: "pause" }, "Envios pausados.")}>Pausar todos os envios</button>}
+        {view?.desired && <button disabled={busy} style={ghost} onClick={() => { if (confirm("Desconectar o WhatsApp? Os envios param e será preciso ler o QR code de novo.")) void act({ action: "disconnect" }, "WhatsApp desconectado e envios pausados.") }}>Desconectar</button>}
+      </div>
+      {view?.qr && <div style={{ marginTop: 16 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={view.qr} alt="QR code privado para vincular o seu WhatsApp" width={280} height={280} style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }} />
+        <p style={helper}>No celular, abra o WhatsApp: Aparelhos conectados → Conectar um aparelho. O código se renova sozinho enquanto esta tela estiver aberta.</p>
+      </div>}
+    </section>
     <section id="fila" style={{ ...card, padding: 20 }} aria-labelledby="wa-queue">
       <h2 id="wa-queue" style={{ marginTop: 0 }}>Fila e histórico</h2>
       {view && <div className="vs-wa-counts" aria-label="Resumo da fila">
@@ -93,7 +132,7 @@ export function WhatsappPilot() {
         <button type="button" onClick={() => { setCursors([]); setSearch(""); setSearchInput(""); setJobKind(""); setStatus("queued") }}><strong>{view.queueHealth.queued}</strong><span>Na fila</span></button>
         <button type="button" onClick={() => { setCursors([]); setSearch(""); setSearchInput(""); setJobKind(""); setStatus("uncertain") }}><strong>{view.queueHealth.uncertain}</strong><span>Resultados incertos · {view.queueHealth.unreviewed} sem conferência</span></button>
       </div>}
-      <p style={helper}>Transmitida não significa entregue. Resultado incerto não é reenviado automaticamente. A pausa não desfaz uma transmissão já iniciada.</p>
+      <p style={helper}>Transmitida não significa entregue. Resultado incerto não é reenviado automaticamente. Pausar não desfaz um envio que já começou.</p>
       <form onSubmit={event => { event.preventDefault(); setCursors([]); setSearch(searchInput.trim()) }} style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12, alignItems: "end" }}>
         <label>Buscar nome, telefone ou mensagem<input value={searchInput} maxLength={100} onChange={event => setSearchInput(event.target.value)} style={field} /></label>
         <button type="submit" style={ghost}>Buscar</button>
@@ -110,42 +149,16 @@ export function WhatsappPilot() {
         {job.text && <p className="vs-wa-message">{job.text}</p>}
         {job.reason && <p style={helper}>{job.reason}</p>}
         {job.status === "uncertain" && job.checkedAt && <p style={helper}>Conferida em {new Date(job.checkedAt).toLocaleString("pt-BR")}; a entrega não foi confirmada pelo aplicativo.</p>}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{job.status === "review" && <button disabled={busy} style={btn} onClick={() => void act({ action: "approve", id: job._id }, "Aprovada. O worker tentará enviar quando a fila estiver liberada.")}>Aprovar envio</button>}{["review", "queued"].includes(job.status) && <button disabled={busy} style={ghost} onClick={() => void act({ action: "cancel", id: job._id }, "Mensagem cancelada.")}>Cancelar</button>}{job.status === "uncertain" && !job.checkedAt && <button disabled={busy} style={ghost} onClick={() => void act({ action: "acknowledge", id: job._id }, "Marcada como conferida. O resultado continua incerto.")}>Marcar como conferida</button>}</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{job.status === "review" && <button disabled={busy} style={btn} onClick={() => void act({ action: "approve", id: job._id }, "Aprovada. Sai assim que os envios estiverem liberados.")}>Aprovar envio</button>}{["review", "queued"].includes(job.status) && <button disabled={busy} style={ghost} onClick={() => void act({ action: "cancel", id: job._id }, "Mensagem cancelada.")}>Cancelar</button>}{job.status === "uncertain" && !job.checkedAt && <button disabled={busy} style={ghost} onClick={() => void act({ action: "acknowledge", id: job._id }, "Marcada como conferida. O resultado continua incerto.")}>Marcar como conferida</button>}</div>
       </article>)}
       {view && <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 12 }}><button type="button" disabled={busy || loadedHistoryKey !== historyKey || cursors.length === 0} style={ghost} onClick={() => setCursors(current => current.slice(0, -1))}>Mais recentes</button><span>Página {cursors.length + 1}</span><button type="button" disabled={busy || loadedHistoryKey !== historyKey || !view.nextCursor} style={ghost} onClick={() => { if (view.nextCursor) setCursors(current => [...current, view.nextCursor!]) }}>Mais antigas</button></div>}
     </section>
-    <details id="conexao-servidor" style={{ ...card, padding: 20 }}>
-      <summary className="vs-wa-summary">Conexão e controle <span>{view ? connectionNames[view.state] ?? view.state : "Consultando…"}</span></summary>
-      <section aria-label="Conexão e controle">
-      <p role="status">{view ? connectionNames[view.state] ?? view.state : "Consultando…"}{view?.phone ? ` · ${view.phone}` : ""}</p>
-      {view && <p style={helper}>Fila {view.config.paused ? "pausada" : "liberada"} · {view.config.automatic ? "novas mensagens automáticas" : "novas mensagens exigem revisão"}</p>}
-      {view?.state === "worker_offline" && <p style={helper}>Inicie o processo do conector no servidor com <code>npm run whatsapp:worker</code>. O QR code aparecerá aqui.</p>}
-      {view?.heartbeat && <p style={helper}>Último sinal do worker: {new Date(view.heartbeat).toLocaleString("pt-BR")}</p>}
-      {view?.desired && !view.workerOnline && <p role="alert" style={errorText}>O worker não está respondendo; os envios não serão processados até ele voltar.</p>}
-      {view?.workerOnline && view.desired && ["reconnecting", "logged_out", "conflict"].includes(view.state) && <p role="alert" style={errorText}>A conexão precisa de atenção antes de processar os envios.</p>}
-      {view?.state === "syncing" && <p style={helper}>Os envios aguardam a sincronização do WhatsApp.</p>}
-      {view && <p style={helper}>Fila: {view.queueHealth.review} aguardando aprovação · {view.queueHealth.queued} na fila · {view.queueHealth.overdue} com horário já alcançado · {view.queueHealth.uncertain} resultado incerto · {view.queueHealth.expired} expiradas.</p>}
-      {!!view?.queueHealth.unreviewed && <p role="alert" style={errorText}>Há {view.queueHealth.unreviewed} envio(s) com resultado incerto ainda não conferido(s). Confira as conversas antes de enviar novamente.</p>}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-        <button disabled={busy || !view} style={btn} onClick={async () => { if (await act({ action: "connect" }, view?.workerOnline ? "Conexão solicitada. Aguarde o QR code." : "Conexão solicitada. Inicie o worker para gerar o QR code.")) setConfig(current => ({ ...current, enabled: true })) }}>Conectar / gerar QR</button>
-        <button disabled={busy || !view} style={ghost} onClick={async () => { if (await act({ action: "disconnect" }, "Desconexão solicitada e fila pausada.")) setConfig(current => ({ ...current, paused: true })) }}>Desconectar</button>
-        <button disabled={busy || !view} style={ghost} onClick={async () => { const paused = !view?.config.paused; if (await act({ action: paused ? "pause" : "resume" }, "Controle da fila atualizado.")) setConfig(current => ({ ...current, paused })) }}>{view?.config.paused ? "Retomar fila" : "Pausar todos os envios"}</button>
-      </div>
-      {view?.qr && <div style={{ marginTop: 16 }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={view.qr} alt="QR code privado para vincular o WhatsApp da agência" width={280} height={280} style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }} />
-        <p style={helper}>No WhatsApp: aparelhos conectados → conectar um aparelho. O QR expira e será atualizado enquanto esta tela estiver aberta.</p>
-      </div>}
-      </section>
-    </details>
     <details id="regras-envio" style={{ ...card, padding: 20 }}>
-      <summary className="vs-wa-summary">Configurações de envio <span>Regras, modelos e mídia</span></summary>
+      <summary className="vs-wa-summary">Aniversário, orçamento e pós-venda <span>Regras, textos e mídia</span></summary>
       <section style={{ display: "grid", gap: 14, marginTop: 16 }} aria-label="Configurações de envio">
-      <label><input type="checkbox" checked={config.enabled} onChange={e => setConfig({ ...config, enabled: e.target.checked })} /> Habilitar conector</label>
-      <label><input type="checkbox" checked={config.paused} onChange={e => setConfig({ ...config, paused: e.target.checked })} /> Salvar com a fila pausada</label>
-      <label><input type="checkbox" checked={config.automatic} onChange={e => setConfig({ ...config, automatic: e.target.checked })} /> Enviar automaticamente novas mensagens das regras habilitadas</label>
+      <label><input type="checkbox" checked={config.automatic} onChange={e => setConfig({ ...config, automatic: e.target.checked })} /> Enviar sem pedir minha aprovação</label>
       <p style={helper}>Desmarcado: as mensagens são preparadas para aprovação. Testes sempre exigem aprovação. Mensagens já preparadas mantêm seu texto; alterar o modelo vale para as próximas.</p>
-      <label><input type="checkbox" checked={config.birthday} onChange={e => setConfig({ ...config, birthday: e.target.checked })} /> Aniversários, uma vez por ano</label>
+      <label><input type="checkbox" checked={config.birthday} onChange={e => setConfig({ ...config, birthday: e.target.checked })} /> Aniversários, uma vez por ano, a partir das 9h</label>
       <label>Mensagem de aniversário<textarea rows={3} value={config.birthdayText} maxLength={2000} onChange={e => setConfig({ ...config, birthdayText: e.target.value })} style={field} /></label>
       <label><input type="checkbox" checked={config.quote} onChange={e => setConfig({ ...config, quote: e.target.checked })} /> Retorno de orçamento</label>
       <label>Dias após marcar orçamento enviado<input type="number" min={1} max={30} value={config.quoteDays} onChange={e => setConfig({ ...config, quoteDays: Number(e.target.value) })} style={field} /></label>

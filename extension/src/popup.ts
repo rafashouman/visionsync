@@ -78,7 +78,7 @@ async function diagnose() {
     const syncs = tabs.flatMap(tab => tab.lastSyncAt ? [tab.lastSyncAt] : []).sort()
     healthLine("Última sincronização de respostas", syncs.length ? new Date(syncs.at(-1)!).toLocaleString("pt-BR") : "Ainda não confirmada nesta sessão.")
     const connector = report.server?.connector
-    healthLine("Envios no servidor", !connector ? "Não foi possível consultar." : !connector.configured || !connector.enabled ? "Não configurado — respostas comuns continuam pelo navegador." : !connector.workerOnline ? "Processo de envios offline. Confira o servidor." : !connector.connected ? "Desconectado. Vincule em Envios no servidor." : connector.paused ? "Conectado, com fila pausada." : "Conectado, com fila ativa.")
+    healthLine("Envios automáticos", !connector ? "Não foi possível consultar." : !connector.configured || !connector.enabled ? "Não configurados. As respostas comuns continuam pelo navegador." : !connector.workerOnline ? "Sem sinal do serviço de envio. Confira o servidor." : !connector.connected ? "Desconectados. Conecte em WhatsApp e envios, no site." : connector.paused ? "Conectados, com envios pausados." : "Conectados e liberados.")
     healthLine("Verificado em", new Date(report.checkedAt).toLocaleTimeString("pt-BR"))
     copyButton.disabled = false
   } catch (error) { report = null; health.replaceChildren(); healthLine("Falha na verificação", error instanceof Error ? error.message : "Não foi possível verificar.") }

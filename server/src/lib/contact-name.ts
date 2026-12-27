@@ -1,4 +1,4 @@
-import { normalizePhone } from "@/lib/crm-auth"
+import { normalizePhone } from "@/lib/phone"
 
 export function usableContactName(name: string | null | undefined): string | null {
   const value = name?.trim().slice(0, 100) ?? ""

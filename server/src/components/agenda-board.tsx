@@ -68,9 +68,9 @@ export function AgendaBoard() {
     return () => clearTimeout(task)
   }, [load])
 
-  async function markDone(id: string) {
+  async function act(id: string, action: "done" | "takeover") {
     try {
-      await call("PATCH", `/api/crm/reminders/${id}`, { action: "done" })
+      await call("PATCH", `/api/crm/reminders/${id}`, { action })
       await load()
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não consegui concluir.")
@@ -206,22 +206,25 @@ export function AgendaBoard() {
                       {r.scheduledMessage && (
                         <div style={{ ...inner, padding: "8px 10px", marginTop: 8, fontSize: 13, color: "var(--text)", whiteSpace: "pre-wrap" }}>
                           <span style={{ fontSize: 10.5, fontWeight: 800, color: "var(--ok)", textTransform: "uppercase", display: "block", marginBottom: 2 }}>
-                            Mensagem pronta para enviar:
+                            {r.autoSend ? (r.state === "atrasado" ? "Não saiu sozinha. Confira WhatsApp e envios:" : "Sai sozinha no horário:") : "Mensagem pronta para enviar:"}
                           </span>
                           {r.scheduledMessage}
                         </div>
                       )}
+                      {r.autoSend && !r.scheduledMessage && <p style={helper}>{r.state === "atrasado" ? "O anexo não saiu sozinho. Confira WhatsApp e envios." : "O anexo sai sozinho no horário."}</p>}
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                    {/* Enquanto o servidor cuida do envio, o link não leva o texto: evita a cliente receber duas vezes. */}
+                    {r.autoSend && <button onClick={() => act(r.id, "takeover")} style={ghostSm}>Enviar à mão</button>}
                     <a
-                      href={whatsappLink(r.contactPhone, r.scheduledReplyId ? "" : r.scheduledMessage || "")}
+                      href={whatsappLink(r.contactPhone, r.scheduledReplyId || r.autoSend ? "" : r.scheduledMessage || "")}
                       target="_blank"
                       rel="noreferrer"
                       style={{ ...btnSm, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 5 }}
                     >
                       <MessageSquare size={13} />
-                      {r.scheduledReplyId ? "Abrir conversa e usar o plugin para anexar" : r.scheduledMessage ? "Enviar no WhatsApp" : "Abrir WhatsApp"}
+                      {r.autoSend ? "Abrir conversa" : r.scheduledReplyId ? "Abrir conversa e usar o plugin para anexar" : r.scheduledMessage ? "Enviar no WhatsApp" : "Abrir WhatsApp"}
                     </a>
                     <a
                       href={gcalUrl(r)}
@@ -231,7 +234,7 @@ export function AgendaBoard() {
                     >
                       <ExternalLink size={13} />+ Google Agenda
                     </a>
-                    <button onClick={() => markDone(r.id)} style={{ ...ghostSm, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                    <button onClick={() => act(r.id, "done")} style={{ ...ghostSm, display: "inline-flex", alignItems: "center", gap: 5 }}>
                       <Check size={13} />Feito
                     </button>
                   </div>
@@ -252,6 +255,7 @@ function ScheduleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   const [text, setText] = useState("")
   const [scheduledMessage, setScheduledMessage] = useState("")
   const [scheduledReplyId, setScheduledReplyId] = useState("")
+  const [autoSend, setAutoSend] = useState(false)
   const [mediaReplies, setMediaReplies] = useState<QuickReplyView[]>([])
   const [at, setAt] = useState(() => {
     const d = new Date(Date.now() + 86400_000)
@@ -275,6 +279,8 @@ function ScheduleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     return () => clearTimeout(t)
   }, [q, contact])
 
+  const hasMessage = Boolean(scheduledMessage.trim() || scheduledReplyId)
+
   async function save() {
     if (!contact) return setErr("Escolha a cliente.")
     if (!text.trim()) return setErr("Informe o título do compromisso/lembrete.")
@@ -288,6 +294,7 @@ function ScheduleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         text: text.trim(),
         scheduledMessage: scheduledMessage.trim() || null,
         scheduledReplyId: scheduledReplyId || null,
+        autoSend: autoSend && hasMessage,
         dueAt: d.toISOString(),
       })
       await onSaved()
@@ -341,14 +348,18 @@ function ScheduleForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         onChange={(e) => setScheduledMessage(e.target.value)}
         rows={3}
         maxLength={2000}
-        placeholder="Se preenchida, no horário agendado o plugin do WhatsApp avisa você com 1 clique para disparar esta mensagem (suporta {primeiro_nome}, {saudacao}…)"
+        placeholder="Ex.: {saudacao}, {primeiro_nome}! Passando para confirmar nosso horário."
         style={{ ...field, resize: "vertical", fontFamily: "inherit" }}
       />
 
       <label style={label}>Áudio ou imagem da biblioteca (opcional)
         <select value={scheduledReplyId} onChange={e => setScheduledReplyId(e.target.value)} style={field}><option value="">Sem anexo</option>{mediaReplies.map(r => <option key={r.id} value={r.id}>{r.name} ({r.type === "AUDIO" ? "Áudio" : "Imagem"})</option>)}</select>
       </label>
-      <p style={helper}>Cadastre arquivos em Respostas rápidas. Este agendamento é assistido pela extensão e usa a versão atual da mídia na biblioteca. Para envio automático, use Envios no servidor. Texto com áudio deve ser um passo separado.</p>
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "var(--text)" }}>
+        <input type="checkbox" checked={autoSend && hasMessage} disabled={!hasMessage} onChange={e => setAutoSend(e.target.checked)} />
+        <span><b>Enviar sozinha no horário</b><br /><span style={{ color: "var(--muted)", fontSize: 12 }}>Precisa do WhatsApp conectado em WhatsApp e envios. Desmarcado, o plugin avisa no horário e você envia com um clique.</span></span>
+      </label>
+      <p style={helper}>Cadastre arquivos em Respostas rápidas. Áudio não aceita texto junto: agende o texto em outra mensagem.</p>
       {err && <p style={errorText}>{err}</p>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <button onClick={save} disabled={busy} style={btn}>{busy ? "Agendando…" : "Salvar na Agenda"}</button>

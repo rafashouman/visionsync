@@ -1,7 +1,8 @@
 import type { Db, Filter } from "mongodb"
 import { z } from "zod"
 import { kinds } from "./policy"
-import type { Connection, Job } from "./store"
+import type { AutoReplyConfig } from "./auto-reply"
+import type { Connection, Job, PilotContact } from "./store"
 
 export const jobStatuses = ["review", "queued", "sending", "submitted", "delivered", "read", "uncertain", "canceled", "expired"] as const
 const cursorSchema = z.object({ createdAt: z.string().datetime(), id: z.string().uuid() }).strict()
@@ -57,6 +58,17 @@ export async function whatsappQueueHealth(db: Db, userId: string, now = new Date
   ])
   const count = (status: Job["status"]) => counts.find(row => row._id === status)?.count ?? 0
   return { review: count("review"), queued: count("queued"), overdue, uncertain: count("uncertain"), unreviewed, expired: count("expired") }
+}
+
+export const WAITING_HOURS = 72
+/** Clientes cuja última mensagem está sem resposta de uma pessoa há mais tempo que o limite escolhido. */
+export async function countWaiting(db: Db, userId: string, waiting: AutoReplyConfig["waiting"], now = new Date()) {
+  if (!waiting.enabled) return 0
+  return db.collection<PilotContact>("contacts").countDocuments({
+    userId, waLastFromMe: false, waArchived: { $ne: true },
+    waLastAt: { $gte: new Date(now.getTime() - WAITING_HOURS * 3600_000), $lte: new Date(now.getTime() - waiting.minutes * 60_000) },
+    $expr: { $lt: [{ $ifNull: ["$waHandledAt", new Date(0)] }, "$waLastAt"] },
+  } as Filter<PilotContact>)
 }
 
 export function whatsappConnectionHealth(connection: Connection | null, now = new Date()) {

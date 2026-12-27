@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     const qr = online && connection?.qrEncrypted && connection.qrUntil && connection.qrUntil > new Date()
       ? await QRCode.toDataURL(decryptSecret(connection.qrEncrypted), { width: 280, margin: 2 }) : null
     const exclusions = await db.collection<{ userId: string; phone: string }>("wa_exclusions").find({ userId }, { projection: { _id: 0, phone: 1 } }).toArray()
-    return NextResponse.json({ config: configSchema.parse(connection?.config ?? defaults), state: online ? connection?.state : "worker_offline", desired: connection?.desired ?? false, workerOnline: online, heartbeat: connection?.heartbeat ?? null, phone: connection?.phone, qr, ...history, queueHealth, contacts, exclusions: exclusions.map(x => x.phone) }, { headers })
+    return NextResponse.json({ config: configSchema.parse(connection?.config ?? defaults), state: online ? connection?.state : "worker_offline", desired: Boolean(connection?.desired && connection.config.enabled), workerOnline: online, heartbeat: connection?.heartbeat ?? null, phone: connection?.phone, qr, ...history, queueHealth, contacts, exclusions: exclusions.map(x => x.phone) }, { headers })
   } catch (error) { console.error("[whatsapp GET]", error); return NextResponse.json({ error: "Não foi possível consultar a conexão do WhatsApp." }, { status: 503, headers }) }
 }
 export async function POST(req: NextRequest) {

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { signOut, useSession } from "next-auth/react"
 import {
-  Bell, Bot, Calendar, ChartColumn, Kanban, LogOut, Settings, Users, Wallet, Wrench, Zap, Puzzle,
+  Bell, Bot, Calendar, ChartColumn, Kanban, ListOrdered, LogOut, Send, Settings, Users, Wallet, Wrench, Zap, Puzzle,
   Menu, X, type LucideIcon,
 } from "lucide-react"
 
@@ -34,8 +34,9 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "MENSAGENS",
     items: [
       { label: "Respostas rápidas", icon: Zap, href: "/dashboard/respostas" },
-      { label: "Mensagens automáticas", icon: Bot, href: "/dashboard/automacoes" },
-      { label: "Fila e envios", icon: Zap, href: "/dashboard/whatsapp#fila" },
+      { label: "Respostas automáticas", icon: Bot, href: "/dashboard/auto-respostas" },
+      { label: "Sequências", icon: ListOrdered, href: "/dashboard/automacoes" },
+      { label: "WhatsApp e envios", icon: Send, href: "/dashboard/whatsapp" },
     ],
   },
   {
@@ -64,6 +65,7 @@ export function DashNav() {
   const { data: session } = useSession()
   const name = session?.user?.name
   const [sendAlert, setSendAlert] = useState("")
+  const [waitAlert, setWaitAlert] = useState("")
 
   useEffect(() => {
     let active = true
@@ -72,9 +74,10 @@ export function DashNav() {
       try {
         const response = await fetch("/api/crm/whatsapp/health", { cache: "no-store" })
         if (!response.ok) throw new Error("Falha na consulta")
-        const health: { connectionProblem: boolean; review: number; unreviewed: number } = await response.json()
+        const health: { connectionProblem: boolean; review: number; unreviewed: number; waiting: number; waitingMinutes: number } = await response.json()
         const warnings = [health.connectionProblem ? "Conexão precisa de atenção" : "", health.unreviewed ? `${health.unreviewed} resultado(s) incerto(s)` : "", health.review ? `${health.review} aguardando aprovação` : ""].filter(Boolean)
         if (active) setSendAlert(warnings.join(" · "))
+        if (active) setWaitAlert(health.waiting ? `${health.waiting} ${health.waiting === 1 ? "cliente esperando" : "clientes esperando"} há mais de ${health.waitingMinutes} min` : "")
       } catch {
         if (active) setSendAlert("Não foi possível verificar os envios")
       }
@@ -96,6 +99,7 @@ export function DashNav() {
         {menuOpen ? "Fechar" : "Menu"}
       </button>
       {sendAlert && <Link href="/dashboard/whatsapp" role="status" style={{ color: "var(--wait-text)", fontSize: 12, margin: "8px 0", display: "block" }}>{sendAlert}</Link>}
+      {waitAlert && <Link href="/dashboard/painel#esperando" role="status" style={{ color: "var(--wait-text)", fontSize: 12, margin: "8px 0", display: "block" }}>{waitAlert}</Link>}
       <nav id="dashboard-navigation" aria-label="Navegação principal" className={`vs-dashboard-navigation${menuOpen ? " is-open" : ""}`} onKeyDown={(event) => {
         if (event.key === "Escape" && menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
       }}>

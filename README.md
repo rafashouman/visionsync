@@ -107,7 +107,7 @@ Na barra lateral esquerda do plugin, use **Filtros de conversas** para acessar o
 
 Após atualizar o plugin, recarregue-o em `chrome://extensions` e recarregue a aba do WhatsApp Web para substituir também a integração que roda na página.
 
-Na extensão **0.24.0**, **Respostas rápidas → Nova** abre o editor sobre a conversa. **Salvar e enviar agora** permite cadastrar e usar texto, áudio ou anexo na própria aba. Áudios e notas de voz usam a sessão aberta do WhatsApp Web, sem agendamento e sem outro QR no servidor. **Preparar para revisão** abre a prévia de áudio local; digitando/gravando são solicitados antes do envio, conforme suporte do WhatsApp. O fluxo automático pelo servidor continua separado. Veja [Biblioteca de respostas](docs/08-biblioteca-respostas.md).
+Na extensão **0.25.0**, **Respostas rápidas → Nova** abre o editor sobre a conversa. **Salvar e enviar agora** permite cadastrar e usar texto, áudio ou anexo na própria aba. Áudios e notas de voz usam a sessão aberta do WhatsApp Web, sem agendamento e sem outro QR no servidor. **Preparar para revisão** abre a prévia de áudio local; digitando/gravando são solicitados antes do envio, conforme suporte do WhatsApp. O fluxo automático pelo servidor continua separado. Veja [Biblioteca de respostas](docs/08-biblioteca-respostas.md).
 
 Alternativa: no frontend, **Plugin WhatsApp → Baixar plugin para Chrome** entrega `visionsync-extension.zip`; extraia e carregue a pasta extraída. O pacote é gerado antes do build Next.js.
 
@@ -179,4 +179,4 @@ Novas cobranças passam a gravar `amountMinor` (centavos inteiros) e `currency=B
 
 ## Piloto de WhatsApp no servidor
 
-Abra **Mensagens → Envios no servidor** para configurar até dois destinatários autorizados e vincular o WhatsApp por QR. Inicie o processo persistente com `npm run whatsapp:worker`, além do CRM. Regras de aniversário, retorno de orçamento e pós-venda começam desligadas, com fila pausada e revisão individual. Consulte o [guia do piloto](docs/06-piloto-whatsapp-servidor.md) antes do primeiro teste. Esta implementação não equivale a uma conta já vinculada ou a um deploy na VPS.
+Abra **Mensagens → WhatsApp e envios** para vincular o WhatsApp por QR e **Mensagens → Respostas automáticas** para boas-vindas, aviso fora do horário e palavras-chave (veja [Respostas automáticas](docs/09-respostas-automaticas.md)). Inicie o processo persistente com `npm run whatsapp:worker`, além do CRM. Regras de aniversário, retorno de orçamento e pós-venda começam desligadas, com fila pausada e revisão individual. Consulte o [guia do piloto](docs/06-piloto-whatsapp-servidor.md) antes do primeiro teste. Esta implementação não equivale a uma conta já vinculada ou a um deploy na VPS.

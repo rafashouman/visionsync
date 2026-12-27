@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { getAuthUser } from "@/lib/crm-auth"
 import { limitedBody } from "@/lib/local-storage"
-import { whatsappDb, getConnection, putJob, ensureWhatsappIndexes, type Job, type PilotContact } from "@/lib/whatsapp/store"
+import { whatsappDb, getConnection, connectorReady, putJob, ensureWhatsappIndexes, type Job, type PilotContact } from "@/lib/whatsapp/store"
 import { readReplyMedia, PreparationError } from "@/lib/whatsapp/media"
 import { renderMessage } from "@/lib/whatsapp/policy"
 
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     if (!parsed.success) return NextResponse.json({ error: "Destinatário ou pedido inválido" }, { status: 400 })
     const db = await whatsappDb()
     const connection = await getConnection(db, user.id)
-    if (!connection?.config.enabled || connection.config.paused || !connection.desired || connection.state !== "connected" || !connection.heartbeat || Date.now() - connection.heartbeat.getTime() > 45000) return NextResponse.json({ error: "Conecte o WhatsApp e retome a fila em Envios no servidor." }, { status: 409 })
+    if (!connectorReady(connection)) return NextResponse.json({ error: "Conecte o WhatsApp e libere os envios em WhatsApp e envios." }, { status: 409 })
     const contact = await db.collection<PilotContact>("contacts").findOne({ userId: user.id, phone: parsed.data.phone })
     if (!contact || await db.collection("wa_exclusions").findOne({ userId: user.id, phone: parsed.data.phone })) return NextResponse.json({ error: "Contato indisponível ou bloqueado." }, { status: 409 })
     const { id } = await ctx.params

@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { HandCoins, MessageSquare, Plus } from "lucide-react"
+import { HandCoins, MessageSquare, Plus, Send } from "lucide-react"
 import type { ChargeFilter, ChargeState, ChargeSummary, ChargeView } from "@/lib/charges"
 import { buildChargeMessage, whatsappLink } from "@/lib/charge-message"
 import { PageHeader } from "@/components/page-header"
@@ -50,6 +50,13 @@ export function ChargesBoard() {
   const [error, setError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [canSend, setCanSend] = useState(false)
+  const [notice, setNotice] = useState("")
+
+  // O envio direto só aparece com o WhatsApp conectado e os envios liberados.
+  useEffect(() => {
+    void call("GET", "/api/crm/whatsapp/health").then((health) => setCanSend(health.ready === true)).catch(() => setCanSend(false))
+  }, [])
 
   const load = useCallback(async (filter: ChargeFilter) => {
     const version = ++request.current
@@ -83,6 +90,21 @@ export function ChargesBoard() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Algo deu errado.")
       await load(tab)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function send(c: ChargeView, text: string) {
+    if (!confirm(`Enviar agora para ${c.contactName}?\n\n${text}`)) return
+    setBusyId(c.id)
+    setNotice("")
+    setError(null)
+    try {
+      await call("POST", `/api/crm/charges/${c.id}/send`, { requestId: crypto.randomUUID() })
+      setNotice(`Cobrança de ${c.contactName} na fila de envio. Acompanhe em WhatsApp e envios.`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não consegui enviar.")
     } finally {
       setBusyId(null)
     }
@@ -132,6 +154,7 @@ export function ChargesBoard() {
 
       <div className="vs-actions" aria-label="Paginação de cobranças"><button style={ghostSm} disabled={page === 1} onClick={() => setPage(p => p - 1)}>Anterior</button><span>Página {page}</span><button style={ghostSm} disabled={!hasMore} onClick={() => setPage(p => p + 1)}>Próxima</button></div>
       {error && <p role="alert" style={{ ...errorText, margin: 0 }}>{error}</p>}
+      {notice && <p role="status" style={{ color: "var(--ok-text)", fontSize: 13, margin: 0 }}>{notice}</p>}
 
       <div style={{ ...card, padding: 6 }}>
         {charges === null ? (
@@ -165,8 +188,13 @@ export function ChargesBoard() {
                 <span style={{ ...chip(s.tone), minWidth: 82, justifyContent: "center" }}>{s.label}</span>
                 {open ? (
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end", minWidth: 270 }}>
+                    {canSend && (
+                      <button disabled={busyId === c.id} onClick={() => send(c, text)} style={{ ...btnSm, display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        <Send size={13} />Enviar cobrança
+                      </button>
+                    )}
                     <a href={whatsappLink(c.contactPhone, text)} target="_blank" rel="noreferrer" style={{ ...ghostSm, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 5 }}>
-                      <MessageSquare size={13} />Cobrar no WhatsApp
+                      <MessageSquare size={13} />{canSend ? "Abrir conversa" : "Cobrar no WhatsApp"}
                     </a>
                     <button disabled={busyId === c.id} onClick={() => act(c, "pay")} style={btnSm}>
                       {busyId === c.id ? "..." : "Marcar paga"}

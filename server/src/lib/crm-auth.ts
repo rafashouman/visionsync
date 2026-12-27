@@ -31,7 +31,4 @@ export function hashApiToken(token: string) {
   return createHash("sha256").update(token).digest("hex")
 }
 
-/** Só dígitos (ex.: "+55 (11) 99999-9999" -> "5511999999999"). */
-export function normalizePhone(phone: string) {
-  return (phone ?? "").replace(/\D/g, "")
-}
+export { normalizePhone } from "@/lib/phone"
