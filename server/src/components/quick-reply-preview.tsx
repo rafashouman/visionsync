@@ -28,7 +28,7 @@ export function QuickReplyPreview({ value, library = [] }: { value: Value; libra
       {isMediaKind(value.type) && <>
         <small style={{ color: "var(--muted)" }}>{TYPE_INFO[value.type].label} · {value.file?.name || value.mediaName || "Escolha ou grave um arquivo"}</small>
         {value.file ? <LocalPreview kind={value.type} file={value.file} /> : value.id && <SavedPreview id={value.id} kind={value.type} name={value.mediaName || "Arquivo"} />}
-        {value.asVoiceNote && <p style={helper}>Nota de voz: exige OGG/Opus e conector do servidor.</p>}
+        {value.asVoiceNote && <p style={helper}>Nota de voz: exige OGG/Opus e o WhatsApp conectado em WhatsApp e envios.</p>}
         {value.viewOnce && <p style={helper}>Visualização única cadastrada; confirme o suporte no envio.</p>}
       </>}
       {value.type === "CONTACT" && <><strong>{value.contactName || "Nome do contato"}</strong><p style={{ margin: "4px 0" }}>{value.contactPhone || "Telefone do contato"}</p><small>Compartilhado pelo plugin como nome e telefone em texto.</small></>}

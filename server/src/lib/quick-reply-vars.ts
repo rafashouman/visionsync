@@ -19,6 +19,7 @@ export type VarContext = {
   contactPhone?: string | null
   myName?: string | null // nome de quem está atendendo
   now?: Date
+  reopens?: string // só nas respostas automáticas: "amanhã às 09:00"
 }
 
 const TZ = "America/Sao_Paulo"
@@ -45,6 +46,7 @@ export function renderVariables(text: string, ctx: VarContext = {}): string {
     "{telefone}": (ctx.contactPhone ?? "").trim(),
     "{data_de_hoje}": now.toLocaleDateString("pt-BR", { timeZone: TZ }),
     "{hora_agora}": now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }),
+    ...(ctx.reopens === undefined ? {} : { "{volta}": ctx.reopens }),
   }
 
   let anyEmpty = false
@@ -56,7 +58,7 @@ export function renderVariables(text: string, ctx: VarContext = {}): string {
   }
 
   if (anyEmpty) {
-    out = out.replace(/[ \t]+([,.!?;:])/g, "$1").replace(/[ \t]{2,}/g, " ")
+    out = out.replace(/[ \t]+([,.!?;:])/g, "$1").replace(/,(?=[,.!?;:])/g, "").replace(/[ \t]{2,}/g, " ")
   }
   return out
 }

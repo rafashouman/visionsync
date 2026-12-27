@@ -1,4 +1,4 @@
-# Biblioteca de respostas — plugin 0.24.0
+# Biblioteca de respostas — plugin 0.25.0
 
 ## Respostas na própria conversa
 
@@ -69,7 +69,7 @@ npm run db:indexes
 npm run build
 ```
 
-Revise o banco de destino e o backup antes de aplicar o schema em produção. Reinicie o aplicativo e recarregue o plugin e o WhatsApp Web. A nova extensão é a versão 0.24.0. A atualização de envio local e editor sobreposto não acrescenta campos ao banco nem exige nova vinculação do celular.
+Revise o banco de destino e o backup antes de aplicar o schema em produção. Reinicie o aplicativo e recarregue o plugin e o WhatsApp Web. A extensão atual é a versão 0.25.0. A atualização de envio local e editor sobreposto não acrescenta campos ao banco nem exige nova vinculação do celular.
 
 ## Verificação
 

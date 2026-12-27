@@ -63,7 +63,7 @@ async function refreshSendStatus() {
     if (sendFeedback.jobId !== jobId) return
     if (result.ok && SEND_LABELS[result.data?.status]) {
       const status = result.data.status
-      sendState(status, ["review", "queued", "sending"].includes(status) ? "Acompanhe ou aprove em Envios no servidor. Não é confirmação de entrega." : status === "uncertain" ? "Confira a conversa antes de criar outro envio. Não haverá repetição automática." : "Estado informado pelo conector do servidor.", jobId, originalPhone)
+      sendState(status, ["review", "queued", "sending"].includes(status) ? "Acompanhe ou aprove em WhatsApp e envios, no site. Não é confirmação de entrega." : status === "uncertain" ? "Confira a conversa antes de criar outro envio. Não haverá repetição automática." : "Estado informado pelo conector do servidor.", jobId, originalPhone)
     } else sendState(sendFeedback.status, "Não foi possível atualizar. Confira a fila no site antes de tentar enviar novamente.", jobId, originalPhone)
   } finally { jobCheckBusy = false }
 }
@@ -450,7 +450,7 @@ function toast(msg) {
 
 function mediaPicker(id) {
   return `<label>Áudio ou imagem</label><select id="${id}" name="scheduledReplyId"><option value="">Sem anexo</option>${state.replies.filter(r => ["AUDIO", "IMAGE"].includes(r.type) && !r.viewOnce).map(r => `<option value="${esc(r.id)}">${esc(r.name)} (${r.type === "AUDIO" ? "áudio" : "imagem"})</option>`).join("")}</select>
-    <p class="vc-muted vc-tiny">Lembrete no navegador: avisa no horário e precisa da sua ação. Para execução automática, use Envios no servidor no site.</p><label class="vc-upload">Anexar arquivo do computador<input type="file" data-upload-picker="${id}" accept=".ogg,.mp3,.jpg,.jpeg,.png,.webp" /></label><small>Até 4 MB. Para áudio, deixe o campo de texto vazio.</small>`
+    <p class="vc-muted vc-tiny">Avisa no horário e precisa do seu clique. Para sair sozinha, agende na Agenda do site e marque “Enviar sozinha no horário”.</p><label class="vc-upload">Anexar arquivo do computador<input type="file" data-upload-picker="${id}" accept=".ogg,.mp3,.jpg,.jpeg,.png,.webp" /></label><small>Até 4 MB. Para áudio, deixe o campo de texto vazio.</small>`
 }
 let mediaUploadCount = 0
 const REPLY_MEDIA = ["AUDIO", "IMAGE", "VIDEO", "DOCUMENT"]
@@ -859,7 +859,7 @@ function renderReminders() {
     ${mine.length ? mine.map((r) => `
       <div class="vc-card charge ${r.state === "atrasado" ? "vencida" : ""}">
         <div class="vc-row flat"><div><b>${esc(r.text)}</b><span>${whenFmt(r.dueAt)}${r.snoozeCount ? " · adiado " + r.snoozeCount + "×" : ""}</span></div><span class="vc-badge ${r.state === "atrasado" ? "vencida" : r.state === "hoje" ? "pendente" : "cancelada"}">${r.state === "atrasado" ? "Atrasado" : r.state === "hoje" ? "Hoje" : "Próximo"}</span></div>
-        ${r.scheduledMessage ? `<div class="vc-sched-msg"><small>Mensagem preparada para o lembrete:</small><p>${esc(r.scheduledMessage)}</p></div>` : ""}
+        ${r.scheduledMessage ? `<div class="vc-sched-msg"><small>${r.autoSend ? (r.state === "atrasado" ? "Não saiu sozinha. Confira a conversa:" : "Sai sozinha no horário:") : "Mensagem preparada para o lembrete:"}</small><p>${esc(r.scheduledMessage)}</p></div>` : ""}
         <div class="vc-actions">
           ${r.scheduledMessage || r.scheduledReplyId ? `<button class="vc-btn sm" data-rem-send="${esc(r.id)}">${icon("send", 13)} ${prefs.sendDirect ? "Solicitar envio" : "Preparar para revisão"}</button>` : ""}
           <button class="vc-btn sm" data-rem-done="${esc(r.id)}">Feito</button>
@@ -2862,12 +2862,24 @@ function openDialModal() {
 const DUE_ALERT_ID = "vcrm-due-alert"
 const dismissedReminders = new Set()
 const sendingReminders = new Set()
+/** O servidor envia sozinho no horário. O plugin só avisa se passar deste tempo sem sair. */
+const AUTO_SEND_GRACE_MS = 2 * 60_000
+const reminderAlertAt = (r) => new Date(r.dueAt).getTime() + (r.autoSend ? AUTO_SEND_GRACE_MS : 0)
+/** Tira o lembrete do envio automático antes de enviar à mão, para a cliente não receber duas vezes. */
+async function takeOverReminder(reminder) {
+  if (!reminder.autoSend) return true
+  const res = await api("PATCH", `/api/crm/reminders/${reminder.id}`, { action: "takeover" })
+  if (!res.ok) { toast((res.data && res.data.error) || "Não consegui assumir este envio. Confira a conversa antes de enviar."); return false }
+  reminder.autoSend = false
+  return true
+}
 async function sendScheduledReminder(reminder) {
   if (extensionLife.expired || sendingReminders.has(reminder.id)) return false
   sendingReminders.add(reminder.id)
   try {
     const current = await resolveChat()
     if (current.phone !== (reminder.contactPhone || state.phone)) { toast("Abra a conversa correta antes de enviar o agendamento."); return false }
+    if (!await takeOverReminder(reminder)) return false
     sendState("preparing", "Prévia do lembrete em preparação.", null, current.phone)
     if (reminder.scheduledReplyId) {
       const response = await api("GET", "/api/crm/quick-replies")
@@ -2884,7 +2896,7 @@ function checkDueReminders() {
   let el = document.getElementById(DUE_ALERT_ID)
   const now = Date.now()
   const due = (inbox.allReminders || []).find(
-    (r) => !r.doneAt && r.state !== "feito" && !dismissedReminders.has(r.id) && new Date(r.dueAt).getTime() <= now
+    (r) => !r.doneAt && r.state !== "feito" && !dismissedReminders.has(r.id) && reminderAlertAt(r) <= now
   )
   if (!due || state.status === "no_config" || state.status === "bad_token") {
     if (el) el.remove()
@@ -2899,7 +2911,7 @@ function checkDueReminders() {
     <div class="vdue-main">
       ${icon("alarm", 18)}
       <div>
-        <b>Horário agendado: ${esc(due.contactName || due.contactPhone)}</b>
+        <b>${due.autoSend ? "Não saiu sozinha" : "Horário agendado"}: ${esc(due.contactName || due.contactPhone)}</b>
         <span>${esc(due.text)}${due.scheduledMessage ? ` — Mensagem pronta: "${esc(due.scheduledMessage.slice(0, 60))}"` : ""}</span>
       </div>
     </div>

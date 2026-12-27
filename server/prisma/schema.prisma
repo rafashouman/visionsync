@@ -66,6 +66,7 @@ model Contact {
   waUnread     Int      @default(0) // mensagens não lidas
   waArchived   Boolean  @default(false)
   waSyncedAt   DateTime? // última vez que a extensão atualizou isto
+  waHandledAt  DateTime? // "resolvida" no painel: só volta a esperar se escrever depois disto
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -200,6 +201,7 @@ model Reminder {
   text        String
   scheduledMessage String?   // mensagem pré-pronta para enviar no horário agendado (HotZapp)
   scheduledReplyId String?   // resposta rápida de áudio/imagem; validada por conta ao criar e ao enviar
+  autoSend         Boolean?  // true = o servidor envia sozinho no horário; ausente = depende de um clique
   dueAt       DateTime
   doneAt      DateTime?
   snoozeCount Int       @default(0)

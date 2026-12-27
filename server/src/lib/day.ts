@@ -34,12 +34,13 @@ export async function buildDay(userId: string) {
     prisma.contact.findMany({
       where: { userId, waLastFromMe: false, waArchived: false, waLastAt: { gte: waitFrom } },
       orderBy: { waLastAt: "asc" },
-      take: 8,
-      select: { id: true, name: true, phone: true, waLastAt: true, waUnread: true },
+      take: 200,
+      select: { id: true, name: true, phone: true, waLastAt: true, waUnread: true, waHandledAt: true },
     }),
   ])
 
   const open = reminders.reminders
+  const pending = waiting.filter((w) => !w.waHandledAt || (w.waLastAt && w.waHandledAt < w.waLastAt))
   const meta = { pendentes: 0, falhas: 0, semPixel: 0 }
   for (const p of metaPending) {
     if (!p.metaError) meta.pendentes++
@@ -65,6 +66,7 @@ export async function buildDay(userId: string) {
       aReceber: charges.aReceber,
     },
     meta,
-    aguardando: waiting.map((w) => ({ id: w.id, name: w.name, phone: w.phone, since: w.waLastAt?.toISOString() ?? null, unread: w.waUnread })),
+    aguardandoTotal: pending.length,
+    aguardando: pending.slice(0, 8).map((w) => ({ id: w.id, name: w.name, phone: w.phone, since: w.waLastAt?.toISOString() ?? null, unread: w.waUnread })),
   }
 }

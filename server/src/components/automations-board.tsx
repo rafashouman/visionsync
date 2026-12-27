@@ -164,8 +164,8 @@ export function AutomationsBoard() {
   return (
     <>
       <PageHeader
-        title="Mensagens Automáticas & Sequências (Roteiros)"
-        subtitle="Crie sequências de mensagens e use roteiros de atendimento prontos."
+        title="Sequências"
+        subtitle="Várias mensagens que você dispara de uma vez na conversa, pelo plugin. Para responder clientes sem precisar de um clique, use Respostas automáticas."
         actions={
           <button onClick={() => setShowBuilder((v) => !v)} style={btn}>
             <Plus size={15} style={{ verticalAlign: -2, marginRight: 5 }} />

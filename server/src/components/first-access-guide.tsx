@@ -11,7 +11,7 @@ const steps = [
   { icon: Users, title: "Cadastre seus primeiros contatos", text: "Abra uma conversa individual no WhatsApp Web e use o painel VisionSync para cadastrar o contato. Você também pode gerenciar os contatos pelo site. Confira nome e telefone antes de salvar.", href: "/dashboard/contatos", action: "Ver contatos" },
   { icon: Zap, title: "Crie uma resposta rápida", text: "Clique em Nova e escolha Texto, Áudio, Imagem ou outro tipo disponível. Defina nome, categoria e atalho. No plugin, + Nova abre o editor no site. Ao voltar ao WhatsApp, atualize as respostas se necessário e confira o destinatário antes de enviar.", href: "/dashboard/respostas?nova=1", action: "Criar primeira resposta" },
   { icon: Kanban, title: "Organize suas oportunidades", text: "Use o funil para acompanhar cada oportunidade. Registre o valor previsto e o próximo passo do atendimento para saber quem precisa de atenção.", href: "/dashboard/funil", action: "Abrir funil" },
-  { icon: Calendar, title: "Prepare sua rotina", text: "Acompanhe lembretes na Agenda e atendimentos em Pendências. Envios pelo servidor exigem configuração e conexão próprias em Envios no servidor. Você pode rever este guia pelo menu a qualquer momento.", href: "/dashboard/agenda", action: "Ver agenda" },
+  { icon: Calendar, title: "Prepare sua rotina", text: "Acompanhe lembretes na Agenda e atendimentos em Pendências. Para as mensagens saírem sozinhas, conecte seu número em WhatsApp e envios. Você pode rever este guia pelo menu a qualquer momento.", href: "/dashboard/agenda", action: "Ver agenda" },
 ]
 
 export function FirstAccessGuide({ completed = false, alwaysShow = false }: { completed?: boolean; alwaysShow?: boolean }) {

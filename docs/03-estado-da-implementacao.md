@@ -175,3 +175,11 @@ Não houve deploy, uso do banco real, envio de mensagens ou homologação da ext
 O adaptador WA-JS 4.8.2 é distribuído no pacote, com namespace isolado, licença incluída e analytics desativado. Indicadores nativos de digitando/gravando são solicitados por aproximadamente três segundos quando disponíveis. Troca de conversa, invalidação, rascunho alterado e cliques concorrentes interrompem os próximos passos; áudio com resultado incerto conserva a identidade da operação, sem repetição automática. A fila do servidor permanece separada para os agendamentos automáticos.
 
 Verificação: 49 testes da extensão, TypeScript, sintaxe dos scripts e build da extensão aprovados. Pasta instalável, ZIP e CRX 0.24.0 gerados; pacote conferido com adaptador local, licença e analytics desligado. No navegador, com conversa, biblioteca, upload e transporte simulados: criação e envio de texto/áudio pela mesma aba, indicadores antes do envio, prévia de áudio e envio a partir dela, editor a 360 px e fechamento por Escape com retorno do foco. O arquivo de áudio da fixture não testa decodificação ou transmissão real. O WhatsApp real não foi acionado, não houve envio a contatos reais nem deploy. Atualizar a extensão e recarregar a aba do WhatsApp para validar a compatibilidade da conta em uso.
+
+## Respostas automáticas e correções do WhatsApp — 27/12/2026
+
+Entregues boas-vindas, aviso fora do horário, respostas por palavra-chave, alerta de cliente esperando e modo de teste por número. Detalhes em [Respostas automáticas](09-respostas-automaticas.md). A Agenda ganhou **Enviar sozinha no horário** e Cobranças ganhou **Enviar cobrança**. A mensagem de aniversário sai a partir das 9h e o texto padrão não assina mais como NexuSync. Respostas dadas pelo celular agora tiram o cliente da espera. A tela Envios no servidor virou **WhatsApp e envios**, com a situação da conexão no topo e sem termos técnicos; Mensagens automáticas virou **Sequências**. Extensão 0.25.0: não avisa no horário o que o servidor envia sozinho e, ao assumir um envio, tira a mensagem da fila antes.
+
+O arquivo `extension/dist.crx` continua na versão anterior: exige a chave privada, que não fica no repositório.
+
+Sem deploy e sem envio a contatos reais. O comportamento em uma conta real do WhatsApp ainda precisa de teste acompanhado.

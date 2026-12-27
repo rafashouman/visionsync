@@ -490,7 +490,7 @@ function EditorModal({
                 {media === "AUDIO" && (
                   <>
                     <Toggle checked={asVoiceNote} onChange={setAsVoiceNote} label="Enviar como nota de voz" />
-                    <p style={helper}>Nota de voz requer OGG/Opus e conector do servidor conectado. MP3 pode ser enviado como arquivo de áudio. O envio cria uma nova mensagem; não usa encaminhamento.</p>
+                    <p style={helper}>Nota de voz requer OGG/Opus e o WhatsApp conectado em WhatsApp e envios. MP3 pode ser enviado como arquivo de áudio. O envio cria uma nova mensagem; não usa encaminhamento.</p>
                   </>
                 )}
               </>

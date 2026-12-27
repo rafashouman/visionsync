@@ -11,6 +11,7 @@ export type ReminderView = {
   text: string
   scheduledMessage: string | null
   scheduledReplyId?: string | null
+  autoSend: boolean // o servidor envia sozinho no horário
   dueAt: string // ISO
   doneAt: string | null
   snoozeCount: number // quantas vezes foi adiado ("Adiadas")
@@ -47,6 +48,7 @@ export async function listReminders(userId: string, opts: { contactId?: string; 
     text: r.text,
     scheduledMessage: r.scheduledMessage ?? null,
     scheduledReplyId: r.scheduledReplyId ?? null,
+    autoSend: r.autoSend === true,
     dueAt: r.dueAt.toISOString(),
     doneAt: r.doneAt?.toISOString() ?? null,
     snoozeCount: r.snoozeCount,

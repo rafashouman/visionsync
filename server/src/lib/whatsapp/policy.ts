@@ -1,6 +1,7 @@
 import { z } from "zod"
+import { renderVariables } from "@/lib/quick-reply-vars"
 
-export const kinds = ["birthday", "quote", "after_sale", "test", "quick", "scheduled"] as const
+export const kinds = ["birthday", "quote", "after_sale", "test", "quick", "scheduled", "charge", "auto"] as const
 export type MessageKind = typeof kinds[number]
 export const configSchema = z.object({
   enabled: z.boolean(), paused: z.boolean(), automatic: z.boolean(),
@@ -13,15 +14,18 @@ export const configSchema = z.object({
   afterSaleReplyId: z.string().max(100).nullable().optional(),
 })
 export type PilotConfig = z.infer<typeof configSchema>
+/** Texto padrão antigo: assinava "NexuSync" nas mensagens de qualquer conta. Trocado na leitura da configuração. */
+export const LEGACY_BIRTHDAY_TEXT = "Parabéns, {primeiro_nome}! 🎉 Desejamos um ótimo aniversário! Um abraço da NexuSync."
 export const defaults: PilotConfig = {
   enabled: false, paused: true, automatic: false, birthday: false, quote: false, afterSale: false,
   quoteDays: 2, afterSaleDays: 3,
-  birthdayText: "Parabéns, {primeiro_nome}! 🎉 Desejamos um ótimo aniversário! Um abraço da NexuSync.",
+  birthdayText: "Parabéns, {primeiro_nome}! 🎉 Desejamos um ótimo aniversário!",
   quoteText: "Oi, {primeiro_nome}! Ficou alguma dúvida sobre o orçamento que enviamos? Estou à disposição.",
   afterSaleText: "Oi, {primeiro_nome}! Como foi sua experiência com nosso serviço? Podemos ajudar em algo?",
 }
 export function renderMessage(template: string, name: string) {
-  return template.replaceAll("{primeiro_nome}", name.trim().split(/\s+/)[0] || "Olá").replaceAll("{nome}", name.trim())
+  // Contato salvo só com o número não pode virar "Oi, 5511999990000!".
+  return renderVariables(template.replaceAll("{nome}", "{nome_completo}"), { contactName: name })
 }
 export function localParts(date: Date) {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(date)

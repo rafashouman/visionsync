@@ -1,10 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { AlertTriangle, ArrowRight, Check } from "lucide-react"
 import { PageHeader } from "@/components/page-header"
-import { card, chip, errorText } from "@/lib/ui"
+import { card, chip, errorText, ghostSm } from "@/lib/ui"
 
 type Day = {
   compras: { hoje: { count: number; total: number }; semana: { count: number; total: number } }
@@ -13,6 +13,7 @@ type Day = {
   lembretes: { atrasados: number; hoje: number; lista: { id: string; contactName: string; text: string; dueAt: string; state: string }[] }
   cobrancas: { vencidas: { count: number; total: number }; hoje: { count: number; total: number }; aReceber: { count: number; total: number } }
   meta: { pendentes: number; falhas: number; semPixel: number }
+  aguardandoTotal: number
   aguardando: { id: string; name: string; phone: string; since: string | null; unread: number }[]
 }
 
@@ -29,11 +30,22 @@ export function DayBoard() {
   const [d, setD] = useState<Day | null>(null)
   const [err, setErr] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetch("/api/crm/day")
-      .then(async (r) => (r.ok ? setD(await r.json()) : setErr("Não consegui carregar o painel.")))
-      .catch(() => setErr("Não consegui carregar o painel."))
-  }, [])
+  const [handling, setHandling] = useState<string | null>(null)
+
+  const load = useCallback(() => fetch("/api/crm/day")
+    .then(async (r) => (r.ok ? setD(await r.json()) : setErr("Não consegui carregar o painel.")))
+    .catch(() => setErr("Não consegui carregar o painel.")), [])
+  useEffect(() => { void load() }, [load])
+
+  async function markHandled(id: string) {
+    setHandling(id)
+    try {
+      const r = await fetch(`/api/crm/contacts/${id}/handled`, { method: "POST" })
+      if (r.ok) await load()
+      else setErr("Não consegui marcar como resolvida.")
+    } catch { setErr("Não consegui marcar como resolvida.") }
+    finally { setHandling(null) }
+  }
 
   const alerts: { text: string; href: string; tone: "late" | "wait" }[] = []
   if (d) {
@@ -45,7 +57,7 @@ export function DayBoard() {
   }
 
   const section = (title: string, href: string | null, body: React.ReactNode) => (
-    <div style={{ ...card, padding: 0, overflow: "hidden" }}>
+    <div id={title === "Esperam sua resposta" ? "esperando" : undefined} style={{ ...card, padding: 0, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", padding: "14px 18px 8px" }}>
         <b style={{ color: "var(--strong)", fontSize: 15 }}>{title}</b>
         {href && (
@@ -82,7 +94,7 @@ export function DayBoard() {
         <div className="v-kpi"><div className="l">Vendas hoje</div><div className="n">{d ? brl(d.compras.hoje.total) : "…"}</div><span className="v-pill ok">{d ? `${d.compras.hoje.count} compras` : ""}</span></div>
         <div className="v-kpi"><div className="l">Últimos 7 dias</div><div className="n">{d ? brl(d.compras.semana.total) : "…"}</div><span className="v-pill mute">{d ? `${d.compras.semana.count} compras` : ""}</span></div>
         <div className="v-kpi"><div className="l">Clientes novos hoje</div><div className="n">{d ? d.contatosNovos : "…"}</div><span className="v-pill mute">no CRM</span></div>
-        <div className="v-kpi"><div className="l">Esperam resposta</div><div className="n">{d ? d.aguardando.length : "…"}</div><span className="v-pill wait">na última importação</span></div>
+        <div className="v-kpi"><div className="l">Esperam resposta</div><div className="n">{d ? d.aguardandoTotal : "…"}</div><span className="v-pill wait">nas últimas 72 h</span></div>
       </div>
 
       {d && (
@@ -127,10 +139,11 @@ export function DayBoard() {
         {section(
           "Esperam sua resposta",
           "/dashboard/funil",
-          !d ? none("Carregando...") : d.aguardando.length === 0 ? none("Ninguém esperando (segundo a última importação). O aviso ao vivo fica no WhatsApp.") : d.aguardando.map((w, i) => (
+          !d ? none("Carregando...") : d.aguardando.length === 0 ? none("Ninguém esperando. Com o WhatsApp conectado em WhatsApp e envios, esta lista se atualiza sozinha.") : d.aguardando.map((w, i) => (
             <div key={w.id} style={{ ...line, borderTop: i === 0 ? "none" : line.borderTop }}>
               <span style={{ flex: 1, color: "var(--strong)", fontWeight: 600 }}>{w.name}<br /><span style={{ color: "var(--muted)", fontSize: 12, fontWeight: 400 }}>{w.phone}</span></span>
               <span style={chip("wait")}>{ago(w.since)}</span>
+              <button type="button" style={ghostSm} disabled={handling === w.id} onClick={() => void markHandled(w.id)} title="Tirar da lista até a pessoa escrever de novo">Resolvida</button>
             </div>
           ))
         )}
